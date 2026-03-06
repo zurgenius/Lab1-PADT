@@ -4,7 +4,7 @@
 #include "matrix.h"
 #include "logger.h"
 
-Matrix* matrix_create(size_t rows, size_t cols, AlgebraOperators* algebra) {
+Matrix* matrix_create(size_t rows, size_t cols, const AlgebraOperators* algebra) {
     if (!algebra || rows == 0 || cols == 0) {
         LOG_ERROR("Invalid parameters for matrix_create");
         return NULL;
@@ -41,20 +41,20 @@ void matrix_destroy(Matrix* m) {
     free(m);
 }
 
-void* matrix_get(Matrix* m, size_t row, size_t col) {
+void* matrix_get(const Matrix* m, size_t row, size_t col) {
     if (!m || row >= m->rows || col >= m->cols)
         return NULL;
     
     return (char*)m->data + (row * m->cols + col) * m->algebra->elemSize;
 }
 
-void matrix_set(Matrix* m, size_t row, size_t col, void* value) {
+void matrix_set(Matrix* m, size_t row, size_t col, const void* value) {
     void* elem = matrix_get(m, row, col);
     if (elem && value)
         memcpy(elem, value, m->algebra->elemSize);
 }
 
-Matrix* matrix_add(Matrix* a, Matrix* b) {
+Matrix* matrix_add(const Matrix* a, const Matrix* b) {
     if (a->algebra != b->algebra) {
         LOG_ERROR("Error: incompatible element types\n");
         return NULL;
@@ -73,8 +73,8 @@ Matrix* matrix_add(Matrix* a, Matrix* b) {
     
     for (size_t i = 0; i < a->rows; i++) {
         for (size_t j = 0; j < a->cols; j++) {
-            void* elemA = matrix_get((Matrix*)a, i, j);
-            void* elemB = matrix_get((Matrix*)b, i, j);
+            void* elemA = matrix_get(a, i, j);
+            void* elemB = matrix_get(b, i, j);
             void* elemR = matrix_get(result, i, j);
             a->algebra->addFn(elemA, elemB, elemR);
         }
@@ -83,7 +83,7 @@ Matrix* matrix_add(Matrix* a, Matrix* b) {
     return result;
 }
 
-Matrix* matrix_multiply(Matrix* a, Matrix* b) {
+Matrix* matrix_multiply(const Matrix* a, const Matrix* b) {
     if (!a || !b) {
         LOG_ERROR("NULL matrix");
         return NULL;
@@ -110,6 +110,7 @@ Matrix* matrix_multiply(Matrix* a, Matrix* b) {
                 void* mult = malloc(result->algebra->elemSize);
                 result->algebra->multiplyFn(elemAik, elemBkj, mult);
                 result->algebra->addFn(mult, elemR, elemR);
+                free(mult);
             }
         }
     }
@@ -117,7 +118,7 @@ Matrix* matrix_multiply(Matrix* a, Matrix* b) {
     return result;
 }
 
-Matrix* matrix_transpose(Matrix* a){
+Matrix* matrix_transpose(const Matrix* a){
     Matrix* result = matrix_create(a->cols, a->rows, a->algebra);
     for(size_t i = 0; i < a->rows; i++){
         for (size_t j = 0; j < a->cols; j++) {
@@ -128,8 +129,7 @@ Matrix* matrix_transpose(Matrix* a){
     return result;
 }
 
-
-void matrix_print(Matrix* m) {
+void matrix_print(const Matrix* m) {
     if (!m) {
         printf("  (NULL matrix)\n");
         return;
@@ -141,7 +141,7 @@ void matrix_print(Matrix* m) {
     for (size_t i = 0; i < m->rows; i++) {
         printf("  |");
         for (size_t j = 0; j < m->cols; j++) {
-            void* elem = matrix_get((Matrix*)m, i, j);
+            void* elem = matrix_get(m, i, j);
             if (elem) {
                 m->algebra->printFn(elem);
             } else {
