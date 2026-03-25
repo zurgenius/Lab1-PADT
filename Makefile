@@ -20,6 +20,12 @@ clean:
 	rm -f $(OBJS) $(TARGET)
 
 run: $(TARGET)
-	./$(TARGET)
+	./$(TARGET) $(ARGS)
 
-.PHONY: all clean run
+run-tests: $(TARGET)
+	./$(TARGET) --tests
+
+run-exp: $(TARGET)
+	./$(TARGET) --exp
+
+.PHONY: all clean run run-tests run-exp

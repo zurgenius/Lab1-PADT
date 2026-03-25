@@ -3,6 +3,7 @@
 #include "logger.h"
 #include "real_algebra.h"
 #include "complex_algebra.h"
+#include "slau.h"
 #include <string.h>
 #include <math.h>
 
@@ -122,6 +123,88 @@ static void test_type_safety(TestResults* results) {
     matrix_destroy(b);
 }
 
+static void test_gauss_simple(TestResults* results) {
+    const AlgebraOperators* ops = getRealAlgebraOperations();
+    Matrix* A = matrix_create(2, 2, ops);
+    double a00 = 2.0, a01 = 1.0, a10 = 5.0, a11 = 7.0;
+    matrix_set(A, 0, 0, &a00);
+    matrix_set(A, 0, 1, &a01);
+    matrix_set(A, 1, 0, &a10);
+    matrix_set(A, 1, 1, &a11);
+
+    double b[] = {11.0, 13.0};
+    double x[2] = {0.0, 0.0};
+
+    SlauStatus st = slau_gauss(A, b, x, false);
+    bool passed = (st == SLAU_OK &&
+                   fabs(x[0] - 64.0 / 9.0) < 1e-6 &&
+                   fabs(x[1] + 29.0 / 9.0) < 1e-6);
+    test_report(results, "Gauss simple system", passed);
+    matrix_destroy(A);
+}
+
+static void test_gauss_pivot(TestResults* results) {
+    const AlgebraOperators* ops = getRealAlgebraOperations();
+    Matrix* A = matrix_create(2, 2, ops);
+    double a00 = 0.0, a01 = 1.0, a10 = 1.0, a11 = 1.0;
+    matrix_set(A, 0, 0, &a00);
+    matrix_set(A, 0, 1, &a01);
+    matrix_set(A, 1, 0, &a10);
+    matrix_set(A, 1, 1, &a11);
+
+    double b[] = {1.0, 2.0};
+    double x[2] = {0.0, 0.0};
+
+    SlauStatus st = slau_gauss(A, b, x, true);
+    bool passed = (st == SLAU_OK &&
+                   fabs(x[0] - 1.0) < 1e-6 &&
+                   fabs(x[1] - 1.0) < 1e-6);
+    test_report(results, "Gauss with pivoting", passed);
+    matrix_destroy(A);
+}
+
+static void test_lu_solve(TestResults* results) {
+    const AlgebraOperators* ops = getRealAlgebraOperations();
+    Matrix* A = matrix_create(2, 2, ops);
+    double a00 = 4.0, a01 = 3.0, a10 = 6.0, a11 = 3.0;
+    matrix_set(A, 0, 0, &a00);
+    matrix_set(A, 0, 1, &a01);
+    matrix_set(A, 1, 0, &a10);
+    matrix_set(A, 1, 1, &a11);
+
+    Matrix* LU = matrix_create(2, 2, ops);
+    double b[] = {10.0, 12.0};
+    double x[2] = {0.0, 0.0};
+
+    SlauStatus st = slau_lu_decompose(A, LU);
+    if (st == SLAU_OK) {
+        st = slau_lu_solve(LU, b, x);
+    }
+    bool passed = (st == SLAU_OK &&
+                   fabs(x[0] - 1.0) < 1e-6 &&
+                   fabs(x[1] - 2.0) < 1e-6);
+    test_report(results, "LU decomposition + solve", passed);
+
+    matrix_destroy(A);
+    matrix_destroy(LU);
+}
+
+static void test_residual_norm(TestResults* results) {
+    const AlgebraOperators* ops = getRealAlgebraOperations();
+    Matrix* A = matrix_create(2, 2, ops);
+    double a00 = 1.0, a01 = 0.0, a10 = 0.0, a11 = 1.0;
+    matrix_set(A, 0, 0, &a00);
+    matrix_set(A, 0, 1, &a01);
+    matrix_set(A, 1, 0, &a10);
+    matrix_set(A, 1, 1, &a11);
+
+    double x[] = {1.0, 2.0};
+    double b[] = {1.0, 2.0};
+    double res = slau_residual_norm(A, x, b);
+    test_report(results, "Residual norm (identity)", fabs(res) < 1e-12);
+    matrix_destroy(A);
+}
+
 void tests_run_automatic(TestResults* results) {
     printf(UI_COLOR_CYAN "\n=== АВТОМАТИЧЕСКИЕ ТЕСТЫ ===\n" UI_COLOR_RESET);
     
@@ -130,6 +213,10 @@ void tests_run_automatic(TestResults* results) {
     test_matrix_multiply(results);
     test_matrix_transpose(results);
     test_type_safety(results);
+    test_gauss_simple(results);
+    test_gauss_pivot(results);
+    test_lu_solve(results);
+    test_residual_norm(results);
 }
 
 void tests_run_manual(TestResults* results) {
